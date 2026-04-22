@@ -1,0 +1,181 @@
+================================================================================
+    PSEUDOCÓDIGO: DYNAMIC ANT COLONY OPTIMIZATION (DACO)
+    Aplicado al Problema del Viajante (TSP) en entornos dinámicos
+================================================================================
+
+ENTRADA:
+    - N: número de ciudades
+    - coordenadas[N]: posiciones (x, y) de cada ciudad
+    - numHormigas: número de hormigas en la colonia
+    - alpha: peso de la feromona en la decisión (influencia feromona)
+    - beta: peso de la heurística en la decisión (influencia visibilidad)
+    - rho: tasa de evaporación de feromona (0 < rho < 1)
+    - Q: constante de depósito de feromona
+    - tauInicial: nivel inicial de feromona en todas las aristas
+    - maxIteraciones: número máximo de iteraciones
+    - psi: parámetro de suavizado de feromona (0 < psi < 1)
+    - frecuenciaCambio: cada cuántas iteraciones ocurre un cambio dinámico
+    - magnitudCambio: magnitud del desplazamiento aleatorio de ciudades
+
+SALIDA:
+    - mejorRuta: la mejor ruta encontrada
+    - mejorDistancia: la distancia total de la mejor ruta
+
+--------------------------------------------------------------------------------
+ALGORITMO PRINCIPAL
+--------------------------------------------------------------------------------
+
+PROCEDIMIENTO DACO()
+
+    // ===== FASE 1: INICIALIZACIÓN =====
+    distancia[N][N] ← calcularMatrizDistancias(coordenadas)
+    feromona[N][N] ← inicializarFeromonas(tauInicial)
+    mejorRutaGlobal ← null
+    mejorDistanciaGlobal ← +∞
+
+    // ===== FASE 2: BUCLE PRINCIPAL =====
+    PARA iteracion ← 1 HASTA maxIteraciones HACER
+
+        // --- Paso 2.1: Detectar y aplicar cambios dinámicos ---
+        SI (iteracion MOD frecuenciaCambio == 0) ENTONCES
+            aplicarCambioDinamico(coordenadas, magnitudCambio)
+            distancia[N][N] ← recalcularMatrizDistancias(coordenadas)
+
+            // Suavizado de feromona (pheromone smoothing)
+            tauPromedio ← calcularPromedioFeromona(feromona)
+            PARA CADA arista (i, j) HACER
+                feromona[i][j] ← feromona[i][j] + psi * (tauPromedio - feromona[i][j])
+            FIN PARA
+
+            // Re-evaluar la mejor ruta global con las nuevas distancias
+            SI mejorRutaGlobal ≠ null ENTONCES
+                mejorDistanciaGlobal ← recalcularDistanciaRuta(mejorRutaGlobal, distancia)
+            FIN SI
+        FIN SI
+
+        // --- Paso 2.2: Construcción de soluciones ---
+        PARA CADA hormiga k ← 1 HASTA numHormigas HACER
+            ruta[k] ← construirSolucion(k, feromona, distancia)
+            distanciaRuta[k] ← calcularDistanciaRuta(ruta[k], distancia)
+        FIN PARA
+
+        // --- Paso 2.3: Encontrar la mejor solución de esta iteración ---
+        mejorHormiga ← hormiga con menor distanciaRuta[k]
+        SI distanciaRuta[mejorHormiga] < mejorDistanciaGlobal ENTONCES
+            mejorRutaGlobal ← ruta[mejorHormiga]
+            mejorDistanciaGlobal ← distanciaRuta[mejorHormiga]
+        FIN SI
+
+        // --- Paso 2.4: Actualización de feromonas ---
+        actualizarFeromonas(feromona, ruta, distanciaRuta, rho, Q)
+
+    FIN PARA
+
+    RETORNAR mejorRutaGlobal, mejorDistanciaGlobal
+
+FIN PROCEDIMIENTO
+
+--------------------------------------------------------------------------------
+SUBPROCEDIMIENTOS
+--------------------------------------------------------------------------------
+
+PROCEDIMIENTO construirSolucion(k, feromona, distancia)
+    ciudadInicial ← aleatorio(0, N-1)
+    visitadas ← {ciudadInicial}
+    ruta ← [ciudadInicial]
+    ciudadActual ← ciudadInicial
+
+    MIENTRAS |visitadas| < N HACER
+        // Calcular probabilidades de transición
+        ciudadesNoVisitadas ← {todas las ciudades} - visitadas
+        sumaProbabilidades ← 0
+
+        PARA CADA ciudad j EN ciudadesNoVisitadas HACER
+            eta[j] ← 1.0 / distancia[ciudadActual][j]      // visibilidad
+            numerador[j] ← (feromona[ciudadActual][j])^alpha * (eta[j])^beta
+            sumaProbabilidades ← sumaProbabilidades + numerador[j]
+        FIN PARA
+
+        // Selección por ruleta
+        r ← aleatorio(0.0, 1.0)
+        acumulado ← 0.0
+        PARA CADA ciudad j EN ciudadesNoVisitadas HACER
+            probabilidad[j] ← numerador[j] / sumaProbabilidades
+            acumulado ← acumulado + probabilidad[j]
+            SI r ≤ acumulado ENTONCES
+                siguienteCiudad ← j
+                SALIR DEL BUCLE
+            FIN SI
+        FIN PARA
+
+        ruta ← ruta + [siguienteCiudad]
+        visitadas ← visitadas ∪ {siguienteCiudad}
+        ciudadActual ← siguienteCiudad
+    FIN MIENTRAS
+
+    RETORNAR ruta  // ruta completa que visita todas las ciudades
+FIN PROCEDIMIENTO
+
+--------------------------------------------------------------------------------
+
+PROCEDIMIENTO actualizarFeromonas(feromona, rutas, distancias, rho, Q)
+    // Evaporación global
+    PARA CADA arista (i, j) HACER
+        feromona[i][j] ← (1 - rho) * feromona[i][j]
+    FIN PARA
+
+    // Depósito de feromona
+    PARA CADA hormiga k HACER
+        contribucion ← Q / distancias[k]
+        PARA CADA arista (i, j) EN rutas[k] HACER
+            feromona[i][j] ← feromona[i][j] + contribucion
+            feromona[j][i] ← feromona[j][i] + contribucion  // simétrico
+        FIN PARA
+    FIN PARA
+FIN PROCEDIMIENTO
+
+--------------------------------------------------------------------------------
+
+PROCEDIMIENTO aplicarCambioDinamico(coordenadas, magnitud)
+    // Seleccionar aleatoriamente un subconjunto de ciudades para mover
+    numCiudadesAfectadas ← aleatorio(1, N/3)
+    PARA i ← 1 HASTA numCiudadesAfectadas HACER
+        ciudadSeleccionada ← aleatorio(0, N-1)
+        dx ← aleatorio(-magnitud, +magnitud)
+        dy ← aleatorio(-magnitud, +magnitud)
+        coordenadas[ciudadSeleccionada].x ← coordenadas[ciudadSeleccionada].x + dx
+        coordenadas[ciudadSeleccionada].y ← coordenadas[ciudadSeleccionada].y + dy
+    FIN PARA
+FIN PROCEDIMIENTO
+
+--------------------------------------------------------------------------------
+
+PROCEDIMIENTO calcularMatrizDistancias(coordenadas)
+    PARA i ← 0 HASTA N-1 HACER
+        PARA j ← 0 HASTA N-1 HACER
+            SI i ≠ j ENTONCES
+                distancia[i][j] ← sqrt((coordenadas[i].x - coordenadas[j].x)^2
+                                      + (coordenadas[i].y - coordenadas[j].y)^2)
+            SINO
+                distancia[i][j] ← +∞
+            FIN SI
+        FIN PARA
+    FIN PARA
+    RETORNAR distancia
+FIN PROCEDIMIENTO
+
+--------------------------------------------------------------------------------
+
+PROCEDIMIENTO calcularDistanciaRuta(ruta, distancia)
+    total ← 0
+    PARA i ← 0 HASTA |ruta| - 2 HACER
+        total ← total + distancia[ruta[i]][ruta[i+1]]
+    FIN PARA
+    // Cerrar el ciclo: volver a la ciudad de origen
+    total ← total + distancia[ruta[|ruta|-1]][ruta[0]]
+    RETORNAR total
+FIN PROCEDIMIENTO
+
+================================================================================
+FIN DEL PSEUDOCÓDIGO
+================================================================================

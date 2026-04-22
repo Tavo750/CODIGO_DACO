@@ -1,0 +1,33 @@
+# ============================================================
+# CONFIGURACION DEL ALGORITMO DACO
+# ============================================================
+# Lineas que empiezan con '#' son comentarios y se ignoran.
+# Lineas vacias tambien se ignoran.
+#
+# FORMATO DE CIUDADES:
+#   ciudad,x,y
+#
+# FORMATO DE PARAMETROS:
+#   parametro=valor
+# ============================================================
+
+# ----- Parametros del algoritmo -----
+numHormigas=10
+alpha=1.0
+beta=3.0
+rho=0.1
+Q=100.0
+tauInicial=1.0
+maxIteraciones=50
+psi=0.3
+frecuenciaCambio=15
+magnitudCambio=10.0
+
+# ----- Ciudades (id, x, y) -----
+# Puedes agregar, quitar o modificar ciudades libremente.
+# El numero de ciudades se detecta automaticamente.
+ciudad,72.76,60.32
+ciudad,30.87,27.71
+ciudad,66.55,90.34
+ciudad,36.88,27.57
+ciudad,46.37,78.29
